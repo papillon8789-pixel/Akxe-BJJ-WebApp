@@ -19,7 +19,7 @@
     "icon": "🥋",
     "color": "purple",
     "location": "https://maps.app.goo.gl/VLQVSzuN2N4BEp6Z9",
-    "enabled": true
+    "enabled": false
   },
   {
     "id": 3,

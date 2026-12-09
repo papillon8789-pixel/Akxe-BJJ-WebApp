@@ -48,15 +48,30 @@ const TakeDownView = ({ techniques }) => {
     }, {});
     
     // All named technique groups (even single variants) get accordions
-    // Sort groups: NEW techniques first, then alphabetically
+    // Sort groups: NEW techniques first (by most recent dateAdded), then alphabetically
+    const getLatestDate = (variants) => {
+      return variants.reduce((latest, v) => {
+        if (!v.dateAdded) return latest;
+        return v.dateAdded > latest ? v.dateAdded : latest;
+      }, '');
+    };
+
     const multiVariantGroups = Object.values(grouped).sort((a, b) => {
       // Check if groups have new techniques
-      const aHasNew = a.variants.some(v => v.isNew === true || v.dateAdded === '2026-11-26');
-      const bHasNew = b.variants.some(v => v.isNew === true || v.dateAdded === '2026-11-26');
+      const aHasNew = a.variants.some(v => v.isNew === true);
+      const bHasNew = b.variants.some(v => v.isNew === true);
       
       // NEW techniques come first
       if (aHasNew && !bHasNew) return -1;
       if (!aHasNew && bHasNew) return 1;
+      
+      // Both new: sort by most recent dateAdded
+      if (aHasNew && bHasNew) {
+        const aDate = getLatestDate(a.variants);
+        const bDate = getLatestDate(b.variants);
+        if (aDate > bDate) return -1;
+        if (aDate < bDate) return 1;
+      }
       
       // Otherwise sort alphabetically
       return a.name.localeCompare(b.name);
