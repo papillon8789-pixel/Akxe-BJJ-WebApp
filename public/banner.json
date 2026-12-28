@@ -1,9 +1,9 @@
 {
   "active": true,
   "type": "info",
-  "title": "🥋 Q&A Week!",
-  "message": "Half Butterfly Guard!",
+  "title": "🥋 Vacation Mode!",
+  "message": "Free Training; 18:30 - 20:30!",
   "dismissible": true,
   "link": null,
-  "expiresAt": "2026-12-30T23:59:59Z"
+  "expiresAt": "2026-12-31T23:59:59Z"
 }
