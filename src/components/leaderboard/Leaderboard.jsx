@@ -3,7 +3,7 @@ import { useAuth } from '../../context/AuthContext';
 import LeaderboardTable from './LeaderboardTable';
 import LeaderboardOptIn from './LeaderboardOptIn';
 
-const WORKER_URL = import.meta.env.VITE_WORKER_URL;
+const WORKER_URL = import.meta.env.VITE_API_URL;
 
 export default function Leaderboard() {
   const { token } = useAuth();
