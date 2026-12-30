@@ -1697,6 +1697,220 @@ export default {
       }
     }
     
+    // ─────────────────────────────────────────────────────────────
+    // LEADERBOARD ENDPOINTS
+    // ─────────────────────────────────────────────────────────────
+
+    // POST /api/leaderboard/join - Opt-in to leaderboard
+    if (url.pathname === '/api/leaderboard/join' && request.method === 'POST') {
+      try {
+        const authHeader = request.headers.get('Authorization');
+        if (!authHeader || !authHeader.startsWith('Bearer ')) {
+          return jsonResponse({ error: 'Unauthorized' }, 401);
+        }
+        const token = authHeader.substring(7);
+        const payload = await verifyJWT(token, env.JWT_SECRET);
+        if (!payload) return jsonResponse({ error: 'Invalid token' }, 401);
+
+        const body = await request.json();
+        const { displayName, belt } = body;
+
+        if (!displayName || displayName.trim().length === 0) {
+          return jsonResponse({ error: 'Display name is required' }, 400);
+        }
+        if (displayName.trim().length > 20) {
+          return jsonResponse({ error: 'Display name must be 20 characters or less' }, 400);
+        }
+        const validBelts = ['white', 'blue', 'purple', 'brown', 'black'];
+        if (!belt || !validBelts.includes(belt)) {
+          return jsonResponse({ error: 'Invalid belt color' }, 400);
+        }
+
+        const sanitizedName = displayName.trim().replace(/[<>]/g, '');
+        const now = new Date().toISOString();
+
+        await env.DB.prepare(`
+          INSERT INTO leaderboard_consent (user_email, display_name, belt, is_active, consented_at)
+          VALUES (?, ?, ?, 1, ?)
+          ON CONFLICT(user_email) DO UPDATE SET
+            display_name = excluded.display_name,
+            belt = excluded.belt,
+            is_active = 1,
+            consented_at = excluded.consented_at
+        `).bind(payload.email, sanitizedName, belt, now).run();
+
+        // Send confirmation email via Resend
+        try {
+          const beltLabels = { white: 'White Belt', blue: 'Blue Belt', purple: 'Purple Belt', brown: 'Brown Belt', black: 'Black Belt' };
+          await fetch('https://api.resend.com/emails', {
+            method: 'POST',
+            headers: {
+              'Authorization': `Bearer ${env.RESEND_API_KEY}`,
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+              from: 'PRIMO BJJ <noreply@primo-bjj.com>',
+              to: payload.email,
+              subject: '🏆 Du bist jetzt im PRIMO BJJ Leaderboard!',
+              html: `
+                <div style="background:#0a0a0a;color:#fff;font-family:sans-serif;padding:32px;max-width:480px;margin:0 auto;border-radius:12px;">
+                  <h1 style="color:#e63946;margin-bottom:8px;">🏆 Leaderboard beigetreten!</h1>
+                  <p style="color:#aaa;margin-bottom:24px;">Du nimmst jetzt am PRIMO BJJ Gym Leaderboard teil.</p>
+                  <div style="background:#1a1a1a;border-radius:8px;padding:16px;margin-bottom:24px;">
+                    <p style="color:#666;font-size:12px;margin-bottom:4px;">DEIN ANZEIGENAME</p>
+                    <p style="color:#fff;font-size:18px;font-weight:bold;margin:0;">${sanitizedName}</p>
+                    <p style="color:#666;font-size:12px;margin-top:8px;margin-bottom:4px;">GÜRTEL</p>
+                    <p style="color:#fff;margin:0;">${beltLabels[belt]}</p>
+                  </div>
+                  <p style="color:#666;font-size:13px;line-height:1.6;">
+                    ✅ Deine Trainingsanzahl ist für andere Gym-Mitglieder sichtbar<br>
+                    ❌ Deine Email-Adresse wird nie angezeigt<br>
+                    ↩️ Du kannst jederzeit in der App austreten
+                  </p>
+                  <hr style="border-color:#222;margin:24px 0;">
+                  <p style="color:#555;font-size:12px;text-align:center;">PRIMO BJJ München — Together we stand, united we fight 🥋</p>
+                </div>
+              `,
+            }),
+          });
+        } catch (emailError) {
+          console.error('Failed to send leaderboard confirmation email:', emailError);
+          // Don't fail the join if email fails
+        }
+
+        return jsonResponse({ success: true, message: 'Successfully joined leaderboard' });
+
+      } catch (error) {
+        console.error('Error joining leaderboard:', error);
+        return jsonResponse({ error: 'Failed to join leaderboard' }, 500);
+      }
+    }
+
+    // POST /api/leaderboard/leave - Opt-out from leaderboard
+    if (url.pathname === '/api/leaderboard/leave' && request.method === 'POST') {
+      try {
+        const authHeader = request.headers.get('Authorization');
+        if (!authHeader || !authHeader.startsWith('Bearer ')) {
+          return jsonResponse({ error: 'Unauthorized' }, 401);
+        }
+        const token = authHeader.substring(7);
+        const payload = await verifyJWT(token, env.JWT_SECRET);
+        if (!payload) return jsonResponse({ error: 'Invalid token' }, 401);
+
+        await env.DB.prepare(`
+          UPDATE leaderboard_consent SET is_active = 0 WHERE user_email = ?
+        `).bind(payload.email).run();
+
+        return jsonResponse({ success: true, message: 'Successfully left leaderboard' });
+
+      } catch (error) {
+        console.error('Error leaving leaderboard:', error);
+        return jsonResponse({ error: 'Failed to leave leaderboard' }, 500);
+      }
+    }
+
+    // GET /api/leaderboard/rankings - Get top rankings (last 30 days)
+    if (url.pathname === '/api/leaderboard/rankings' && request.method === 'GET') {
+      try {
+        const authHeader = request.headers.get('Authorization');
+        if (!authHeader || !authHeader.startsWith('Bearer ')) {
+          return jsonResponse({ error: 'Unauthorized' }, 401);
+        }
+        const token = authHeader.substring(7);
+        const payload = await verifyJWT(token, env.JWT_SECRET);
+        if (!payload) return jsonResponse({ error: 'Invalid token' }, 401);
+
+        const rankings = await env.DB.prepare(`
+          SELECT
+            lc.display_name,
+            lc.belt,
+            COUNT(tl.id) as session_count
+          FROM leaderboard_consent lc
+          LEFT JOIN training_logs tl
+            ON tl.user_email = lc.user_email
+            AND tl.date >= date('now', '-30 days')
+          WHERE lc.is_active = 1
+          GROUP BY lc.user_email, lc.display_name, lc.belt
+          ORDER BY session_count DESC
+          LIMIT 50
+        `).all();
+
+        const participantCount = await env.DB.prepare(`
+          SELECT COUNT(*) as count FROM leaderboard_consent WHERE is_active = 1
+        `).first();
+
+        const result = (rankings.results || []).map((row, index) => ({
+          rank: index + 1,
+          displayName: row.display_name,
+          belt: row.belt,
+          sessionCount: row.session_count || 0,
+        }));
+
+        return jsonResponse({
+          rankings: result,
+          participantCount: participantCount?.count || 0,
+          period: '30d',
+        });
+
+      } catch (error) {
+        console.error('Error fetching leaderboard rankings:', error);
+        return jsonResponse({ error: 'Failed to fetch rankings' }, 500);
+      }
+    }
+
+    // GET /api/leaderboard/my-status - Get own rank and opt-in status
+    if (url.pathname === '/api/leaderboard/my-status' && request.method === 'GET') {
+      try {
+        const authHeader = request.headers.get('Authorization');
+        if (!authHeader || !authHeader.startsWith('Bearer ')) {
+          return jsonResponse({ error: 'Unauthorized' }, 401);
+        }
+        const token = authHeader.substring(7);
+        const payload = await verifyJWT(token, env.JWT_SECRET);
+        if (!payload) return jsonResponse({ error: 'Invalid token' }, 401);
+
+        const consent = await env.DB.prepare(`
+          SELECT display_name, belt, is_active FROM leaderboard_consent WHERE user_email = ?
+        `).bind(payload.email).first();
+
+        if (!consent || !consent.is_active) {
+          return jsonResponse({ isOptedIn: false });
+        }
+
+        // Get own session count
+        const myCount = await env.DB.prepare(`
+          SELECT COUNT(*) as count FROM training_logs
+          WHERE user_email = ? AND date >= date('now', '-30 days')
+        `).bind(payload.email).first();
+
+        // Get own rank
+        const rankResult = await env.DB.prepare(`
+          SELECT COUNT(*) as better_count
+          FROM leaderboard_consent lc
+          LEFT JOIN training_logs tl
+            ON tl.user_email = lc.user_email
+            AND tl.date >= date('now', '-30 days')
+          WHERE lc.is_active = 1
+          GROUP BY lc.user_email
+          HAVING COUNT(tl.id) > ?
+        `).bind(myCount?.count || 0).all();
+
+        const myRank = (rankResult.results?.length || 0) + 1;
+
+        return jsonResponse({
+          isOptedIn: true,
+          displayName: consent.display_name,
+          belt: consent.belt,
+          myRank,
+          mySessionCount: myCount?.count || 0,
+        });
+
+      } catch (error) {
+        console.error('Error fetching leaderboard status:', error);
+        return jsonResponse({ error: 'Failed to fetch status' }, 500);
+      }
+    }
+
     return jsonResponse({ error: 'Endpoint not found' }, 404);
   },
 };

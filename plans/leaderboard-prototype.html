@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>🏆 BJJ Leaderboard — Prototyp</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background: #0a0a0a; color: #fff; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; min-height: 100vh; }
+
+    .header { background: #111; border-bottom: 1px solid #222; padding: 12px 16px; display: flex; align-items: center; justify-content: space-between; }
+    .header h1 { font-size: 1.1rem; font-weight: 700; }
+    .back-btn { background: #222; border: none; color: #aaa; padding: 6px 14px; border-radius: 8px; cursor: pointer; font-size: 0.85rem; }
+
+    .tabs { display: flex; background: #111; border-bottom: 1px solid #222; }
+    .tab { flex: 1; padding: 12px; text-align: center; cursor: pointer; font-size: 0.85rem; color: #666; border-bottom: 2px solid transparent; transition: all 0.2s; }
+    .tab.active { color: #fff; border-bottom-color: #e63946; }
+
+    .content { padding: 16px; max-width: 600px; margin: 0 auto; }
+
+    /* ── Title Row ── */
+    .lb-header { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 16px; }
+    .lb-header h2 { font-size: 1.1rem; font-weight: 700; }
+    .lb-period-badge { background: #1a1a1a; border: 1px solid #2a2a2a; border-radius: 20px; padding: 4px 12px; font-size: 0.72rem; color: #888; white-space: nowrap; margin-top: 2px; }
+    .lb-period-badge span { color: #e63946; font-weight: 600; }
+    .participant-count { font-size: 0.72rem; color: #555; margin-top: 4px; }
+
+    /* ── Ranking List ── */
+    .ranking-list { display: flex; flex-direction: column; gap: 6px; margin-bottom: 16px; }
+
+    .rank-row { display: flex; align-items: center; gap: 12px; background: #1a1a1a; border: 1px solid #222; border-radius: 12px; padding: 12px 14px; transition: border-color 0.2s; }
+    .rank-row:hover { border-color: #333; }
+    .rank-row.is-me { background: #1a0f0f; border-color: #e63946; }
+
+    .rank-num { width: 28px; text-align: center; font-weight: 700; font-size: 0.95rem; flex-shrink: 0; line-height: 1.2; }
+    .rank-num.gold   { color: #d4af37; }
+    .rank-num.silver { color: #9ca3af; }
+    .rank-num.bronze { color: #cd7f32; }
+    .rank-num.normal { color: #555; font-size: 0.85rem; }
+    .rank-num.me     { color: #e63946; }
+
+    .avatar { width: 38px; height: 38px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 1rem; font-weight: 700; flex-shrink: 0; }
+    .avatar.gold   { background: linear-gradient(135deg, #d4af37, #b8960c); color: #000; }
+    .avatar.silver { background: linear-gradient(135deg, #9ca3af, #6b7280); color: #fff; }
+    .avatar.bronze { background: linear-gradient(135deg, #cd7f32, #a0522d); color: #fff; }
+    .avatar.normal { background: #2a2a2a; color: #888; }
+    .avatar.me     { background: linear-gradient(135deg, #e63946, #c1121f); color: #fff; }
+
+    .rank-info { flex: 1; }
+    .rank-name { font-weight: 600; font-size: 0.9rem; }
+    .rank-name.me-label { color: #e63946; }
+
+    /* ── Belt Display ── */
+    .belt-row { display: flex; align-items: center; gap: 5px; margin-top: 3px; }
+    .belt-bar { height: 6px; border-radius: 3px; flex: 1; max-width: 48px; }
+    .belt-bar.white  { background: #e5e7eb; }
+    .belt-bar.blue   { background: #3b82f6; }
+    .belt-bar.purple { background: #a855f7; }
+    .belt-bar.brown  { background: #92400e; }
+    .belt-bar.black  { background: #111; border: 1px solid #444; }
+    .belt-label { font-size: 0.7rem; color: #666; }
+
+    .rank-sessions { text-align: right; flex-shrink: 0; }
+    .session-count { font-size: 1.1rem; font-weight: 700; color: #fff; }
+    .session-count.me { color: #e63946; }
+    .session-label { font-size: 0.68rem; color: #555; margin-top: 1px; }
+
+    .my-rank-divider { border: none; border-top: 1px dashed #2a2a2a; margin: 4px 0; }
+
+    /* ── Opt-In Banner ── */
+    .optin-banner { background: #111; border: 1px solid #2a2a2a; border-radius: 12px; padding: 18px 16px; text-align: center; margin-top: 4px; }
+    .optin-banner-icon { font-size: 1.8rem; margin-bottom: 8px; }
+    .optin-banner h3 { font-size: 0.95rem; font-weight: 700; margin-bottom: 6px; }
+    .optin-banner p { font-size: 0.8rem; color: #666; margin-bottom: 14px; line-height: 1.5; }
+    .join-btn { background: linear-gradient(135deg, #e63946, #c1121f); border: none; border-radius: 10px; padding: 12px 24px; color: #fff; font-weight: 700; font-size: 0.9rem; cursor: pointer; width: 100%; transition: opacity 0.2s; }
+    .join-btn:hover { opacity: 0.9; }
+
+    /* ── Leave Button ── */
+    .leave-btn { background: none; border: 1px solid #2a2a2a; border-radius: 8px; padding: 8px 16px; color: #555; font-size: 0.78rem; cursor: pointer; transition: all 0.2s; display: block; margin: 12px auto 0; }
+    .leave-btn:hover { border-color: #e63946; color: #e63946; }
+
+    /* ── Consent Modal ── */
+    .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.85); display: flex; align-items: flex-end; justify-content: center; z-index: 100; opacity: 0; pointer-events: none; transition: opacity 0.25s; }
+    .modal-overlay.open { opacity: 1; pointer-events: all; }
+    .modal { background: #161616; border: 1px solid #2a2a2a; border-radius: 20px 20px 0 0; padding: 24px 20px 36px; width: 100%; max-width: 600px; transform: translateY(40px); transition: transform 0.25s; }
+    .modal-overlay.open .modal { transform: translateY(0); }
+
+    .modal-handle { width: 36px; height: 4px; background: #333; border-radius: 2px; margin: 0 auto 20px; }
+    .modal-title { font-size: 1.1rem; font-weight: 700; margin-bottom: 6px; }
+    .modal-subtitle { font-size: 0.82rem; color: #666; margin-bottom: 20px; line-height: 1.5; }
+
+    .modal-label { font-size: 0.72rem; color: #666; text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 6px; }
+    .modal-input { width: 100%; background: #111; border: 1px solid #333; border-radius: 10px; padding: 12px 14px; color: #fff; font-size: 0.95rem; margin-bottom: 6px; }
+    .modal-input:focus { outline: none; border-color: #e63946; }
+    .modal-hint { font-size: 0.72rem; color: #555; margin-bottom: 16px; }
+
+    /* Belt Selector */
+    .belt-selector { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 20px; }
+    .belt-option { flex: 1; min-width: 80px; background: #111; border: 1px solid #2a2a2a; border-radius: 10px; padding: 10px 8px; cursor: pointer; text-align: center; transition: all 0.2s; }
+    .belt-option:hover { border-color: #444; }
+    .belt-option.selected { border-color: #e63946; background: #1a0f0f; }
+    .belt-option .belt-preview { height: 8px; border-radius: 4px; margin: 0 auto 6px; width: 36px; }
+    .belt-option .belt-name { font-size: 0.72rem; color: #888; }
+    .belt-option.selected .belt-name { color: #fff; }
+
+    .modal-info-box { background: #111; border: 1px solid #2a2a2a; border-radius: 10px; padding: 14px; margin-bottom: 20px; }
+    .modal-info-box .info-title { font-size: 0.78rem; font-weight: 600; color: #aaa; margin-bottom: 8px; }
+    .modal-info-row { display: flex; align-items: flex-start; gap: 8px; margin-bottom: 6px; font-size: 0.78rem; color: #666; line-height: 1.4; }
+    .modal-info-row:last-child { margin-bottom: 0; }
+
+    .modal-actions { display: flex; gap: 10px; }
+    .modal-cancel  { flex: 1; background: #1a1a1a; border: 1px solid #333; border-radius: 10px; padding: 12px; color: #666; cursor: pointer; font-size: 0.9rem; }
+    .modal-confirm { flex: 2; background: linear-gradient(135deg, #e63946, #c1121f); border: none; border-radius: 10px; padding: 12px; color: #fff; font-weight: 700; cursor: pointer; font-size: 0.9rem; }
+
+    /* ── Mat Log Placeholder ── */
+    .matlog-placeholder { background: #1a1a1a; border: 1px solid #222; border-radius: 12px; padding: 32px; text-align: center; color: #444; }
+    .matlog-placeholder .icon { font-size: 2.5rem; margin-bottom: 12px; }
+
+    /* ── Toast ── */
+    .toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%) translateY(80px); background: #1a1a1a; border: 1px solid #444; border-radius: 10px; padding: 10px 20px; font-size: 0.85rem; color: #fff; transition: transform 0.3s ease; z-index: 999; white-space: nowrap; }
+    .toast.show { transform: translateX(-50%) translateY(0); }
+
+    .demo-toggle { position: fixed; top: 70px; right: 12px; background: #222; border: 1px solid #444; border-radius: 8px; padding: 6px 10px; font-size: 0.7rem; color: #888; cursor: pointer; z-index: 50; }
+    .demo-toggle:hover { color: #fff; }
+  </style>
+</head>
+<body>
+
+<button class="demo-toggle" id="demo-btn" onclick="toggleOptIn()">Toggle: Not Joined</button>
+
+<div class="header">
+  <h1>📊 Training Analytics</h1>
+  <button class="back-btn">← Zurück</button>
+</div>
+
+<div class="tabs">
+  <div class="tab" onclick="showTab('matlog')">📋 Mat Log</div>
+  <div class="tab active" onclick="showTab('leaderboard')">🏆 Leaderboard</div>
+</div>
+
+<!-- MAT LOG TAB -->
+<div id="tab-matlog" class="content" style="display:none;">
+  <div class="matlog-placeholder">
+    <div class="icon">📋</div>
+    <p>Mat Log — bestehende Ansicht</p>
+  </div>
+</div>
+
+<!-- LEADERBOARD TAB -->
+<div id="tab-leaderboard" class="content">
+
+  <div class="lb-header">
+    <div>
+      <h2>🏆 Gym Leaderboard</h2>
+      <div class="participant-count">12 Mitglieder nehmen teil</div>
+    </div>
+    <div class="lb-period-badge">📅 <span>Last 30 Days</span></div>
+  </div>
+
+  <div class="ranking-list">
+
+    <div class="rank-row">
+      <div class="rank-num gold">1<br>👑</div>
+      <div class="avatar gold">M</div>
+      <div class="rank-info">
+        <div class="rank-name">Max M.</div>
+        <div class="belt-row">
+          <div class="belt-bar purple"></div>
+          <div class="belt-label">Purple Belt</div>
+        </div>
+      </div>
+      <div class="rank-sessions">
+        <div class="session-count">18</div>
+        <div class="session-label">Sessions</div>
+      </div>
+    </div>
+
+    <div class="rank-row">
+      <div class="rank-num silver">2</div>
+      <div class="avatar silver">S</div>
+      <div class="rank-info">
+        <div class="rank-name">Sarah K.</div>
+        <div class="belt-row">
+          <div class="belt-bar blue"></div>
+          <div class="belt-label">Blue Belt</div>
+        </div>
+      </div>
+      <div class="rank-sessions">
+        <div class="session-count">15</div>
+        <div class="session-label">Sessions</div>
+      </div>
+    </div>
+
+    <div class="rank-row">
+      <div class="rank-num bronze">3</div>
+      <div class="avatar bronze">D</div>
+      <div class="rank-info">
+        <div class="rank-name">Diego R.</div>
+        <div class="belt-row">
+          <div class="belt-bar brown"></div>
+          <div class="belt-label">Brown Belt</div>
+        </div>
+      </div>
+      <div class="rank-sessions">
+        <div class="session-count">12</div>
+        <div class="session-label">Sessions</div>
+      </div>
+    </div>
+
+    <div class="rank-row">
+      <div class="rank-num normal">4</div>
+      <div class="avatar normal">C</div>
+      <div class="rank-info">
+        <div class="rank-name">Chris L.</div>
+        <div class="belt-row">
+          <div class="belt-bar purple"></div>
+          <div class="belt-label">Purple Belt</div>
+        </div>
+      </div>
+      <div class="rank-sessions">
+        <div class="session-count">10</div>
+        <div class="session-label">Sessions</div>
+      </div>
+    </div>
+
+    <div class="rank-row">
+      <div class="rank-num normal">5</div>
+      <div class="avatar normal">A</div>
+      <div class="rank-info">
+        <div class="rank-name">Anna B.</div>
+        <div class="belt-row">
+          <div class="belt-bar blue"></div>
+          <div class="belt-label">Blue Belt</div>
+        </div>
+      </div>
+      <div class="rank-sessions">
+        <div class="session-count">8</div>
+        <div class="session-label">Sessions</div>
+      </div>
+    </div>
+
+    <div class="rank-row">
+      <div class="rank-num normal">6</div>
+      <div class="avatar normal">T</div>
+      <div class="rank-info">
+        <div class="rank-name">Tom W.</div>
+        <div class="belt-row">
+          <div class="belt-bar white"></div>
+          <div class="belt-label">White Belt</div>
+        </div>
+      </div>
+      <div class="rank-sessions">
+        <div class="session-count">7</div>
+        <div class="session-label">Sessions</div>
+      </div>
+    </div>
+
+    <div class="rank-row">
+      <div class="rank-num normal">7</div>
+      <div class="avatar normal">L</div>
+      <div class="rank-info">
+        <div class="rank-name">Lisa H.</div>
+        <div class="belt-row">
+          <div class="belt-bar blue"></div>
+          <div class="belt-label">Blue Belt</div>
+        </div>
+      </div>
+      <div class="rank-sessions">
+        <div class="session-count">6</div>
+        <div class="session-label">Sessions</div>
+      </div>
+    </div>
+
+    <!-- Eigener Rang (opted-in) -->
+    <div id="my-rank-section" style="display:none;">
+      <hr class="my-rank-divider" />
+      <div class="rank-row is-me">
+        <div class="rank-num me">42</div>
+        <div class="avatar me" id="my-avatar">D</div>
+        <div class="rank-info">
+          <div class="rank-name me-label" id="my-display-name">Du (Dein N.)</div>
+          <div class="belt-row">
+            <div class="belt-bar" id="my-belt-bar" style="background:#a855f7;"></div>
+            <div class="belt-label" id="my-belt-label">Purple Belt</div>
+          </div>
+        </div>
+        <div class="rank-sessions">
+          <div class="session-count me">3</div>
+          <div class="session-label">Sessions</div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Opt-In Banner -->
+  <div id="optin-banner" class="optin-banner">
+    <div class="optin-banner-icon">🏆</div>
+    <h3>Mach mit!</h3>
+    <p>Tritt dem Leaderboard bei und sieh wo du im Gym-Ranking stehst.<br>Nur dein selbst gewählter Name wird angezeigt.</p>
+    <button class="join-btn" onclick="openModal()">Jetzt mitmachen</button>
+  </div>
+
+  <!-- Leave Button -->
+  <div id="leave-section" style="display:none;">
+    <button class="leave-btn" onclick="leaveLeaderboard()">Leaderboard verlassen</button>
+  </div>
+
+</div>
+
+<!-- CONSENT MODAL -->
+<div class="modal-overlay" id="modal-overlay" onclick="closeModalOnOverlay(event)">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <div class="modal-title">🏆 Leaderboard beitreten</div>
+    <div class="modal-subtitle">Wähle deinen Anzeigenamen und deinen Gürtel.</div>
+
+    <div class="modal-label">Dein Anzeigename</div>
+    <input class="modal-input" id="display-name-input" type="text" placeholder="z.B. Max M." maxlength="20" />
+    <div class="modal-hint">Max. 20 Zeichen · Tipp: Vorname + erster Buchstabe Nachname</div>
+
+    <div class="modal-label">Dein Gürtel</div>
+    <div class="belt-selector" id="belt-selector">
+      <div class="belt-option" onclick="selectBelt(this, 'white', '#e5e7eb', 'White Belt')">
+        <div class="belt-preview" style="background:#e5e7eb;"></div>
+        <div class="belt-name">White</div>
+      </div>
+      <div class="belt-option" onclick="selectBelt(this, 'blue', '#3b82f6', 'Blue Belt')">
+        <div class="belt-preview" style="background:#3b82f6;"></div>
+        <div class="belt-name">Blue</div>
+      </div>
+      <div class="belt-option selected" onclick="selectBelt(this, 'purple', '#a855f7', 'Purple Belt')">
+        <div class="belt-preview" style="background:#a855f7;"></div>
+        <div class="belt-name">Purple</div>
+      </div>
+      <div class="belt-option" onclick="selectBelt(this, 'brown', '#92400e', 'Brown Belt')">
+        <div class="belt-preview" style="background:#92400e;"></div>
+        <div class="belt-name">Brown</div>
+      </div>
+      <div class="belt-option" onclick="selectBelt(this, 'black', '#333', 'Black Belt')">
+        <div class="belt-preview" style="background:#333; border:1px solid #555;"></div>
+        <div class="belt-name">Black</div>
+      </div>
+    </div>
+
+    <div class="modal-info-box">
+      <div class="info-title">Was wird geteilt?</div>
+      <div class="modal-info-row"><span>✅</span> Dein Anzeigename + Gürtelfarbe</div>
+      <div class="modal-info-row"><span>✅</span> Anzahl deiner Trainingseinheiten (letzte 30 Tage)</div>
+      <div class="modal-info-row"><span>❌</span> Deine Email-Adresse — wird nie angezeigt</div>
+      <div class="modal-info-row"><span>↩️</span> Du kannst jederzeit wieder austreten</div>
+    </div>
+
+    <div class="modal-actions">
+      <button class="modal-cancel" onclick="closeModal()">Abbrechen</button>
+      <button class="modal-confirm" onclick="joinLeaderboard()">✅ Mitmachen</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+  let isOptedIn = false;
+  let selectedBelt = { color: '#a855f7', label: 'Purple Belt' };
+
+  function showTab(tab) {
+    document.getElementById('tab-matlog').style.display      = tab === 'matlog'      ? 'block' : 'none';
+    document.getElementById('tab-leaderboard').style.display = tab === 'leaderboard' ? 'block' : 'none';
+    document.querySelectorAll('.tab').forEach((t, i) => {
+      t.classList.toggle('active', (tab === 'matlog' && i === 0) || (tab === 'leaderboard' && i === 1));
+    });
+  }
+
+  function selectBelt(el, key, color, label) {
+    document.querySelectorAll('.belt-option').forEach(b => b.classList.remove('selected'));
+    el.classList.add('selected');
+    selectedBelt = { color, label };
+  }
+
+  function openModal() {
+    document.getElementById('modal-overlay').classList.add('open');
+    document.getElementById('display-name-input').focus();
+  }
+
+  function closeModal() {
+    document.getElementById('modal-overlay').classList.remove('open');
+  }
+
+  function closeModalOnOverlay(e) {
+    if (e.target === document.getElementById('modal-overlay')) closeModal();
+  }
+
+  function joinLeaderboard() {
+    const name = document.getElementById('display-name-input').value.trim();
+    if (!name) { showToast('⚠️ Bitte einen Anzeigenamen eingeben'); return; }
+    closeModal();
+    isOptedIn = true;
+    // Update "my rank" row
+    document.getElementById('my-display-name').textContent = 'Du (' + name + ')';
+    document.getElementById('my-avatar').textContent = name.charAt(0).toUpperCase();
+    document.getElementById('my-belt-bar').style.background = selectedBelt.color;
+    document.getElementById('my-belt-label').textContent = selectedBelt.label;
+    updateOptInState();
+    showToast('✅ Du bist jetzt dabei! Bestätigungs-Email gesendet.');
+  }
+
+  function leaveLeaderboard() {
+    if (!confirm('Möchtest du das Leaderboard wirklich verlassen?\nDu kannst jederzeit wieder beitreten.')) return;
+    isOptedIn = false;
+    updateOptInState();
+    showToast('👋 Du hast das Leaderboard verlassen.');
+  }
+
+  function toggleOptIn() {
+    isOptedIn = !isOptedIn;
+    updateOptInState();
+    showToast('Demo: ' + (isOptedIn ? 'Opted-In ✅' : 'Not Joined'));
+  }
+
+  function updateOptInState() {
+    document.getElementById('optin-banner').style.display    = isOptedIn ? 'none'  : 'block';
+    document.getElementById('leave-section').style.display   = isOptedIn ? 'block' : 'none';
+    document.getElementById('my-rank-section').style.display = isOptedIn ? 'block' : 'none';
+    document.getElementById('demo-btn').textContent = 'Toggle: ' + (isOptedIn ? 'Opted-In ✅' : 'Not Joined');
+  }
+
+  let toastTimer;
+  function showToast(msg) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove('show'), 2500);
+  }
+</script>
+
+</body>
+</html>

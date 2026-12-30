@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>🗺️ BJJ Gameplan Builder — Prototyp</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background: #0a0a0a; color: #fff; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; min-height: 100vh; }
+
+    .header { background: #111; border-bottom: 1px solid #222; padding: 12px 16px; display: flex; align-items: center; justify-content: space-between; }
+    .header h1 { font-size: 1.1rem; font-weight: 700; }
+    .back-btn { background: #222; border: none; color: #aaa; padding: 6px 14px; border-radius: 8px; cursor: pointer; font-size: 0.85rem; }
+
+    .tabs { display: flex; background: #111; border-bottom: 1px solid #222; }
+    .tab { flex: 1; padding: 12px; text-align: center; cursor: pointer; font-size: 0.85rem; color: #666; border-bottom: 2px solid transparent; transition: all 0.2s; }
+    .tab.active { color: #fff; border-bottom-color: #e63946; }
+
+    .content { padding: 16px; max-width: 600px; margin: 0 auto; }
+    .section-title { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.1em; color: #666; margin-bottom: 12px; }
+
+    .flow { display: flex; flex-direction: column; }
+    .flow-step { position: relative; }
+
+    .position-card { background: #1a1a1a; border: 1px solid #333; border-radius: 12px; padding: 14px 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .position-card.top-game    { border-left: 3px solid #f97316; }
+    .position-card.bottom-game { border-left: 3px solid #3b82f6; }
+    .position-card.submission  { border-left: 3px solid #e63946; }
+    .position-card.neutral     { border-left: 3px solid #6b7280; }
+
+    .position-info { flex: 1; }
+    .position-label { font-weight: 600; font-size: 0.95rem; }
+    .position-type  { font-size: 0.72rem; color: #666; margin-top: 2px; }
+    .remove-btn { background: none; border: none; color: #444; cursor: pointer; font-size: 1.1rem; padding: 4px; border-radius: 6px; transition: color 0.2s; }
+    .remove-btn:hover { color: #e63946; }
+
+    .videos-row { padding: 8px 0 4px 16px; display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; }
+    .videos-row::-webkit-scrollbar { display: none; }
+    .video-chip { background: #1e1e1e; border: 1px solid #2a2a2a; border-radius: 8px; padding: 6px 10px; white-space: nowrap; font-size: 0.75rem; color: #ccc; cursor: pointer; display: flex; align-items: center; gap: 6px; transition: border-color 0.2s; flex-shrink: 0; }
+    .video-chip:hover { border-color: #e63946; color: #fff; }
+    .video-chip.selected { border-color: #e63946; background: #2a1010; color: #fff; }
+    .play-icon { color: #e63946; font-size: 0.8rem; }
+
+    .connector { display: flex; align-items: center; padding: 4px 0 4px 24px; gap: 8px; }
+    .connector-line { width: 2px; height: 24px; background: linear-gradient(to bottom, #333, #444); margin-left: 10px; }
+    .connector-label { font-size: 0.7rem; color: #555; background: #161616; border: 1px solid #2a2a2a; border-radius: 20px; padding: 2px 10px; }
+
+    .add-position-area { margin-top: 12px; }
+    .add-position-btn { width: 100%; background: #161616; border: 1px dashed #333; border-radius: 12px; padding: 14px; color: #555; cursor: pointer; font-size: 0.9rem; transition: all 0.2s; display: flex; align-items: center; justify-content: center; gap: 8px; }
+    .add-position-btn:hover { border-color: #e63946; color: #e63946; background: #1a0a0a; }
+
+    .position-picker { background: #1a1a1a; border: 1px solid #333; border-radius: 12px; padding: 12px; margin-top: 8px; display: none; }
+    .position-picker.open { display: block; }
+    .picker-title { font-size: 0.75rem; color: #666; margin-bottom: 10px; text-transform: uppercase; letter-spacing: 0.08em; }
+    .picker-group { margin-bottom: 10px; }
+    .picker-group-label { font-size: 0.68rem; color: #555; margin-bottom: 6px; }
+    .picker-options { display: flex; flex-wrap: wrap; gap: 6px; }
+    .picker-option { background: #222; border: 1px solid #333; border-radius: 8px; padding: 6px 12px; font-size: 0.8rem; cursor: pointer; transition: all 0.2s; }
+    .picker-option:hover { border-color: #e63946; color: #fff; }
+    .picker-option.top    { border-left: 2px solid #f97316; }
+    .picker-option.bottom { border-left: 2px solid #3b82f6; }
+    .picker-option.finish { border-left: 2px solid #e63946; }
+
+    .action-row { display: flex; gap: 8px; margin-top: 16px; }
+    .btn-save { flex: 1; background: linear-gradient(135deg, #e63946, #c1121f); border: none; border-radius: 10px; padding: 12px; color: #fff; font-weight: 600; cursor: pointer; font-size: 0.9rem; }
+    .btn-reset { background: #1a1a1a; border: 1px solid #333; border-radius: 10px; padding: 12px 16px; color: #666; cursor: pointer; font-size: 0.9rem; }
+
+    .saved-section { margin-top: 24px; }
+    .saved-card { background: #1a1a1a; border: 1px solid #2a2a2a; border-radius: 12px; padding: 14px 16px; margin-bottom: 8px; display: flex; align-items: center; justify-content: space-between; cursor: pointer; transition: border-color 0.2s; }
+    .saved-card:hover { border-color: #444; }
+    .saved-card-info h3 { font-size: 0.9rem; font-weight: 600; }
+    .saved-card-info p  { font-size: 0.75rem; color: #666; margin-top: 3px; }
+    .saved-card-actions { display: flex; gap: 8px; }
+    .icon-btn { background: none; border: none; color: #555; cursor: pointer; font-size: 1rem; padding: 4px 8px; border-radius: 6px; transition: color 0.2s; }
+    .icon-btn:hover { color: #fff; }
+    .icon-btn.delete:hover { color: #e63946; }
+
+    .suggester-form { background: #1a1a1a; border: 1px solid #2a2a2a; border-radius: 12px; padding: 16px; margin-bottom: 16px; }
+    .form-row { display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; }
+    .form-group { flex: 1; min-width: 120px; }
+    .form-group label { display: block; font-size: 0.72rem; color: #666; margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.08em; }
+    .form-group select { width: 100%; background: #111; border: 1px solid #333; border-radius: 8px; padding: 10px 12px; color: #fff; font-size: 0.85rem; cursor: pointer; }
+    .form-group select:focus { outline: none; border-color: #e63946; }
+    .find-btn { background: linear-gradient(135deg, #e63946, #c1121f); border: none; border-radius: 8px; padding: 10px 20px; color: #fff; font-weight: 600; cursor: pointer; white-space: nowrap; font-size: 0.85rem; }
+
+    .suggested-path { background: #111; border: 1px solid #2a2a2a; border-radius: 12px; padding: 16px; }
+    .path-title { font-size: 0.75rem; color: #666; text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 14px; }
+    .path-step { display: flex; gap: 12px; margin-bottom: 4px; }
+    .path-step-left { display: flex; flex-direction: column; align-items: center; width: 32px; flex-shrink: 0; }
+    .step-dot { width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 0.75rem; font-weight: 700; flex-shrink: 0; }
+    .step-dot.top    { background: #7c2d12; color: #fb923c; }
+    .step-dot.bottom { background: #1e3a5f; color: #60a5fa; }
+    .step-dot.finish { background: #7f1d1d; color: #f87171; }
+    .step-line { width: 2px; flex: 1; min-height: 20px; background: #2a2a2a; margin: 4px 0; }
+    .path-step-right { flex: 1; padding-bottom: 8px; }
+    .path-step-position { font-weight: 600; font-size: 0.9rem; margin-bottom: 4px; }
+    .path-step-edge { font-size: 0.72rem; color: #666; margin-bottom: 6px; }
+    .path-videos { display: flex; gap: 6px; flex-wrap: wrap; }
+    .path-video-chip { background: #1e1e1e; border: 1px solid #2a2a2a; border-radius: 6px; padding: 4px 8px; font-size: 0.7rem; color: #aaa; cursor: pointer; display: flex; align-items: center; gap: 4px; }
+    .path-video-chip:hover { border-color: #e63946; color: #fff; }
+
+    .save-path-btn { width: 100%; margin-top: 14px; background: #1a1a1a; border: 1px solid #333; border-radius: 10px; padding: 11px; color: #aaa; cursor: pointer; font-size: 0.85rem; transition: all 0.2s; }
+    .save-path-btn:hover { border-color: #e63946; color: #fff; }
+
+    .legend { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+    .legend-item { display: flex; align-items: center; gap: 5px; font-size: 0.72rem; color: #666; }
+    .legend-dot { width: 10px; height: 10px; border-radius: 50%; }
+    .legend-dot.top     { background: #f97316; }
+    .legend-dot.bottom  { background: #3b82f6; }
+    .legend-dot.finish  { background: #e63946; }
+    .legend-dot.neutral { background: #6b7280; }
+
+    .toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%) translateY(80px); background: #1a1a1a; border: 1px solid #444; border-radius: 10px; padding: 10px 20px; font-size: 0.85rem; color: #fff; transition: transform 0.3s ease; z-index: 999; }
+    .toast.show { transform: translateX(-50%) translateY(0); }
+  </style>
+</head>
+<body>
+
+<div class="header">
+  <h1>🗺️ Gameplan Builder</h1>
+  <button class="back-btn">← Zurück</button>
+</div>
+
+<div class="tabs">
+  <div class="tab active" onclick="showTab('builder')">🛠️ Mein Gameplan</div>
+  <div class="tab" onclick="showTab('suggester')">🔍 Von A nach B</div>
+</div>
+
+<!-- ══════════════════════════════════════════════ -->
+<!-- TAB 1: BUILDER                                -->
+<!-- ══════════════════════════════════════════════ -->
+<div id="tab-builder" class="content">
+
+  <div class="legend">
+    <div class="legend-item"><div class="legend-dot top"></div> Top Game</div>
+    <div class="legend-item"><div class="legend-dot bottom"></div> Bottom Game</div>
+    <div class="legend-item"><div class="legend-dot finish"></div> Submission</div>
+    <div class="legend-item"><div class="legend-dot neutral"></div> Neutral</div>
+  </div>
+
+  <div class="flow" id="flow-container">
+
+    <div class="flow-step">
+      <div class="position-card top-game">
+        <div class="position-info">
+          <div class="position-label">Side Control</div>
+          <div class="position-type">Top Game</div>
+        </div>
+        <button class="remove-btn" onclick="showToast('Position entfernt')">✕</button>
+      </div>
+      <div class="videos-row">
+        <div class="video-chip selected" onclick="toggleChip(this)"><span class="play-icon">▶</span> SideControl 1</div>
+        <div class="video-chip" onclick="toggleChip(this)"><span class="play-icon">▶</span> SideControl 2</div>
+        <div class="video-chip" onclick="toggleChip(this)"><span class="play-icon">▶</span> SideControl 3</div>
+        <div class="video-chip" onclick="toggleChip(this)"><span class="play-icon">▶</span> SideControl 4</div>
+        <div class="video-chip" onclick="toggleChip(this)"><span class="play-icon">▶</span> SideControl 5</div>
+      </div>
+    </div>
+
+    <div class="connector">
+      <div class="connector-line"></div>
+      <div class="connector-label">Transition</div>
+    </div>
+
+    <div class="flow-step">
+      <div class="position-card top-game">
+        <div class="position-info">
+          <div class="position-label">Knee on Belly</div>
+          <div class="position-type">Top Game</div>
+        </div>
+        <button class="remove-btn" onclick="showToast('Position entfernt')">✕</button>
+      </div>
+      <div class="videos-row">
+        <div class="video-chip" onclick="toggleChip(this)"><span class="play-icon">▶</span> SideControl 7</div>
+        <div class="video-chip selected" onclick="toggleChip(this)"><span class="play-icon">▶</span> SideControl 8</div>
+        <div class="video-chip" onclick="toggleChip(this)"><span class="play-icon">▶</span> SideControl 9</div>
+      </div>
+    </div>
+
+    <div class="connector">
+      <div class="connector-line"></div>
+      <div class="connector-label">Submission</div>
+    </div>
+
+    <div class="flow-step">
+      <div class="position-card submission">
+        <div class="position-info">
+          <div class="position-label">Submission</div>
+          <div class="position-type">Finish 🏆</div>
+        </div>
+        <button class="remove-btn" onclick="showToast('Position entfernt')">✕</button>
+      </div>
+      <div class="videos-row">
+        <div class="video-chip" onclick="toggleChip(this)"><span class="play-icon">▶</span> Armbar 1</div>
+        <div class="video-chip selected" onclick="toggleChip(this)"><span class="play-icon">▶</span> Armbar 2</div>
+        <div class="video-chip" onclick="toggleChip(this)"><span class="play-icon">▶</span> Triangle 1</div>
+        <div class="video-chip" onclick="toggleChip(this)"><span class="play-icon">▶</span> Kimura 1</div>
+      </div>
+    </div>
+
+  </div>
+
+  <div class="add-position-area">
+    <button class="add-position-btn" onclick="togglePicker()">＋ Position hinzufügen</button>
+    <div class="position-picker" id="position-picker">
+      <div class="picker-title">Position wählen</div>
+      <div class="picker-group">
+        <div class="picker-group-label">🟠 Top Game</div>
+        <div class="picker-options">
+          <div class="picker-option top" onclick="addPosition('Guard (Top)', 'top-game', 'Top Game')">Guard (Top)</div>
+          <div class="picker-option top" onclick="addPosition('Side Control', 'top-game', 'Top Game')">Side Control</div>
+          <div class="picker-option top" onclick="addPosition('North South', 'top-game', 'Top Game')">North South</div>
+          <div class="picker-option top" onclick="addPosition('Knee on Belly', 'top-game', 'Top Game')">Knee on Belly</div>
+          <div class="picker-option top" onclick="addPosition('Mount', 'top-game', 'Top Game')">Mount</div>
+          <div class="picker-option top" onclick="addPosition('Back Control', 'top-game', 'Top Game')">Back Control</div>
+        </div>
+      </div>
+      <div class="picker-group">
+        <div class="picker-group-label">🔵 Bottom Game</div>
+        <div class="picker-options">
+          <div class="picker-option bottom" onclick="addPosition('Guard (Bottom)', 'bottom-game', 'Bottom Game')">Guard (Bottom)</div>
+          <div class="picker-option bottom" onclick="addPosition('Half Guard', 'bottom-game', 'Bottom Game')">Half Guard</div>
+          <div class="picker-option bottom" onclick="addPosition('Turtle', 'bottom-game', 'Bottom Game')">Turtle</div>
+        </div>
+      </div>
+      <div class="picker-group">
+        <div class="picker-group-label">⚫ Neutral</div>
+        <div class="picker-options">
+          <div class="picker-option" onclick="addPosition('Standing', 'neutral', 'Neutral')">Standing</div>
+        </div>
+      </div>
+      <div class="picker-group">
+        <div class="picker-group-label">🔴 Finish</div>
+        <div class="picker-options">
+          <div class="picker-option finish" onclick="addPosition('Submission', 'submission', 'Finish 🏆')">Submission 🏆</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="action-row">
+    <button class="btn-save" onclick="showToast('✅ Gameplan gespeichert!')">💾 Gameplan speichern</button>
+    <button class="btn-reset" onclick="showToast('🗑️ Zurückgesetzt')">🗑️</button>
+  </div>
+
+  <div class="saved-section">
+    <div class="section-title">Gespeicherte Gameplans</div>
+    <div class="saved-card">
+      <div class="saved-card-info">
+        <h3>🗺️ Classic Top Game</h3>
+        <p>Side Control → Knee on Belly → Armbar</p>
+      </div>
+      <div class="saved-card-actions">
+        <button class="icon-btn" onclick="showToast('Gameplan geladen')">▶</button>
+        <button class="icon-btn delete" onclick="showToast('Gameplan gelöscht')">🗑️</button>
+      </div>
+    </div>
+    <div class="saved-card">
+      <div class="saved-card-info">
+        <h3>🗺️ Guard Player</h3>
+        <p>Guard → Sweep → Mount → Submission</p>
+      </div>
+      <div class="saved-card-actions">
+        <button class="icon-btn" onclick="showToast('Gameplan geladen')">▶</button>
+        <button class="icon-btn delete" onclick="showToast('Gameplan gelöscht')">🗑️</button>
+      </div>
+    </div>
+    <div class="saved-card">
+      <div class="saved-card-info">
+        <h3>🗺️ Back Taker</h3>
+        <p>Side Control → Back Control → RNC</p>
+      </div>
+      <div class="saved-card-actions">
+        <button class="icon-btn" onclick="showToast('Gameplan geladen')">▶</button>
+        <button class="icon-btn delete" onclick="showToast('Gameplan gelöscht')">🗑️</button>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- ══════════════════════════════════════════════ -->
+<!-- TAB 2: SUGGESTER                              -->
+<!-- ══════════════════════════════════════════════ -->
+<div id="tab-suggester" class="content" style="display:none;">
+
+  <div class="suggester-form">
+    <div class="form-row">
+      <div class="form-group">
+        <label>Von (Startposition)</label>
+        <select id="from-select">
+          <option value="guard_bottom">Guard (Bottom)</option>
+          <option value="standing">Standing</option>
+          <option value="side_control">Side Control</option>
+          <option value="mount">Mount</option>
+          <option value="back_control">Back Control</option>
+          <option value="turtle">Turtle</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Nach (Ziel)</label>
+        <select id="to-select">
+          <option value="submission">Submission 🏆</option>
+          <option value="back_control">Back Control</option>
+          <option value="mount">Mount</option>
+          <option value="side_control">Side Control</option>
+        </select>
+      </div>
+      <button class="find-btn" onclick="showPath()">🔍 Pfad</button>
+    </div>
+  </div>
+
+  <div class="suggested-path" id="suggested-path" style="display:none;">
+    <div class="path-title">💡 Vorgeschlagener Pfad</div>
+
+    <div class="path-step">
+      <div class="path-step-left">
+        <div class="step-dot bottom">1</div>
+        <div class="step-line"></div>
+      </div>
+      <div class="path-step-right">
+        <div class="path-step-position">Guard (Bottom)</div>
+        <div class="path-step-edge">→ Guard Pass</div>
+        <div class="path-videos">
+          <div class="path-video-chip" onclick="showToast('Video öffnen...')">▶ ZGuard 1</div>
+          <div class="path-video-chip" onclick="showToast('Video öffnen...')">▶ ZGuard 2</div>
+          <div class="path-video-chip" onclick="showToast('Video öffnen...')">▶ DeepHalf 1</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="path-step">
+      <div class="path-step-left">
+        <div class="step-dot top">2</div>
+        <div class="step-line"></div>
+      </div>
+      <div class="path-step-right">
+        <div class="path-step-position">Side Control</div>
+        <div class="path-step-edge">→ Transition</div>
+        <div class="path-videos">
+          <div class="path-video-chip" onclick="showToast('Video öffnen...')">▶ SideControl 1</div>
+          <div class="path-video-chip" onclick="showToast('Video öffnen...')">▶ SideControl 3</div>
+          <div class="path-video-chip" onclick="showToast('Video öffnen...')">▶ SideControl 5</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="path-step">
+      <div class="path-step-left">
+        <div class="step-dot top">3</div>
+        <div class="step-line"></div>
+      </div>
+      <div class="path-step-right">
+        <div class="path-step-position">Knee on Belly</div>
+        <div class="path-step-edge">→ Submission</div>
+        <div class="path-videos">
+          <div class="path-video-chip" onclick="showToast('Video öffnen...')">▶ SideControl 7</div>
+          <div class="path-video-chip" onclick="showToast('Video öffnen...')">▶ SideControl 8</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="path-step">
+      <div class="path-step-left">
+        <div class="step-dot finish">✓</div>
+      </div>
+      <div class="path-step-right">
+        <div class="path-step-position">🏆 Submission</div>
+        <div class="path-videos">
+          <div class="path-video-chip" onclick="showToast('Video öffnen...')">▶ Armbar 1</div>
+          <div class="path-video-chip" onclick="showToast('Video öffnen...')">▶ Armbar 2</div>
+          <div class="path-video-chip" onclick="showToast('Video öffnen...')">▶ Triangle 1</div>
+        </div>
+      </div>
+    </div>
+
+    <button class="save-path-btn" onclick="showToast('✅ Als Gameplan gespeichert!')">💾 Als Gameplan speichern</button>
+  </div>
+
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<script>
+  function showTab(tab) {
+    document.getElementById('tab-builder').style.display   = tab === 'builder'   ? 'block' : 'none';
+    document.getElementById('tab-suggester').style.display = tab === 'suggester' ? 'block' : 'none';
+    document.querySelectorAll('.tab').forEach((t, i) => {
+      t.classList.toggle('active', (tab === 'builder' && i === 0) || (tab === 'suggester' && i === 1));
+    });
+  }
+
+  function togglePicker() {
+    document.getElementById('position-picker').classList.toggle('open');
+  }
+
+  function toggleChip(el) {
+    el.classList.toggle('selected');
+  }
+
+  function addPosition(name, cssClass, typeLabel) {
+    document.getElementById('position-picker').classList.remove('open');
+    const container = document.getElementById('flow-container');
+
+    // Add connector
+    const conn = document.createElement('div');
+    conn.className = 'connector';
+    conn.innerHTML = '<div class="connector-line"></div><div class="connector-label">Transition</div>';
+    container.appendChild(conn);
+
+    // Add position card
+    const step = document.createElement('div');
+    step.className = 'flow-step';
+    step.innerHTML = `
+      <div class="position-card ${cssClass}">
+        <div class="position-info">
+          <div class="position-label">${name}</div>
+          <div class="position-type">${typeLabel}</div>
+        </div>
+        <button class="remove-btn" onclick="this.closest('.flow-step').previousElementSibling.remove(); this.closest('.flow-step').remove(); showToast('Position entfernt')">✕</button>
+      </div>
+      <div class="videos-row">
+        <div class="video-chip" onclick="toggleChip(this)"><span class="play-icon">▶</span> Video 1</div>
+        <div class="video-chip" onclick="toggleChip(this)"><span class="play-icon">▶</span> Video 2</div>
+        <div class="video-chip" onclick="toggleChip(this)"><span class="play-icon">▶</span> Video 3</div>
+      </div>`;
+    container.appendChild(step);
+    showToast('✅ ' + name + ' hinzugefügt');
+  }
+
+  function showPath() {
+    document.getElementById('suggested-path').style.display = 'block';
+    document.getElementById('suggested-path').scrollIntoView({ behavior: 'smooth' });
+  }
+
+  let toastTimer;
+  function showToast(msg) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove('show'), 2200);
+  }
+</script>
+
+</body>
+</html>

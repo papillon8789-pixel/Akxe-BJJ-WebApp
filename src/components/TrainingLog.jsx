@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { Activity, Calendar, Clock, Flame, TrendingUp, Trash2, Plus, X } from 'lucide-react';
+import Leaderboard from './leaderboard/Leaderboard';
 
 const API_URL = import.meta.env.VITE_API_URL;
 
@@ -18,6 +19,7 @@ const CALORIES_PER_MINUTE = 11.6;
 
 export default function TrainingLog() {
   const { token, user } = useAuth();
+  const [activeTab, setActiveTab] = useState('matlog');
   const [selectedMonth, setSelectedMonth] = useState(() => {
     const now = new Date();
     return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
@@ -250,14 +252,45 @@ export default function TrainingLog() {
       {/* Header */}
       <div className="bg-card-bg border-b border-gray-800 text-white px-4 py-6">
         <div className="container mx-auto max-w-6xl">
-          <div className="flex items-center gap-3 mb-2">
+          <div className="flex items-center gap-3 mb-4">
             <Activity className="w-8 h-8 text-gray-400" />
             <h1 className="text-2xl md:text-3xl font-bold">Training Analytics</h1>
           </div>
-          <p className="text-gray-400 text-sm md:text-base">Track your mat time and progress</p>
+          {/* Tab Navigation */}
+          <div className="flex gap-1 bg-gray-900 rounded-xl p-1 w-fit">
+            <button
+              onClick={() => setActiveTab('matlog')}
+              className={`px-5 py-2 rounded-lg text-sm font-semibold transition-all ${
+                activeTab === 'matlog'
+                  ? 'bg-white text-black shadow'
+                  : 'text-gray-500 hover:text-white'
+              }`}
+            >
+              📋 Mat Log
+            </button>
+            <button
+              onClick={() => setActiveTab('leaderboard')}
+              className={`px-5 py-2 rounded-lg text-sm font-semibold transition-all ${
+                activeTab === 'leaderboard'
+                  ? 'bg-white text-black shadow'
+                  : 'text-gray-500 hover:text-white'
+              }`}
+            >
+              🏆 Leaderboard
+            </button>
+          </div>
         </div>
       </div>
 
+      {/* Leaderboard Tab */}
+      {activeTab === 'leaderboard' && (
+        <div className="container mx-auto max-w-6xl px-4 py-6">
+          <Leaderboard />
+        </div>
+      )}
+
+      {/* Mat Log Tab */}
+      {activeTab === 'matlog' && (
       <div className="container mx-auto max-w-6xl px-4 py-6">
         {/* Month Timeline */}
         <div className="mb-6 overflow-x-auto pb-2">
@@ -607,6 +640,7 @@ export default function TrainingLog() {
           </>
         )}
       </div>
+      )}
     </div>
   );
 }
